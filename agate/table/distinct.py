@@ -16,7 +16,8 @@ def distinct(self, key=None):
     key_is_row_function = hasattr(key, '__call__')
     key_is_sequence = utils.issequence(key)
 
-    uniques = []
+    uniques = set()
+    unhashable_uniques = []
     rows = []
 
     if self._row_names is not None:
@@ -34,8 +35,20 @@ def distinct(self, key=None):
         else:
             k = row[key]
 
-        if k not in uniques:
-            uniques.append(k)
+        try:
+            seen = k in uniques
+        except TypeError:
+            # Unhashable keys (e.g. a key function returning a list) fall
+            # back to a linear scan so their equivalence semantics are
+            # unchanged.
+            seen = k in unhashable_uniques
+            if not seen:
+                unhashable_uniques.append(k)
+        else:
+            if not seen:
+                uniques.add(k)
+
+        if not seen:
             rows.append(row)
 
             if self._row_names is not None:

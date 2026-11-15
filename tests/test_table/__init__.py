@@ -597,6 +597,70 @@ class TestBasic(AgateTestCase):
 
         self.assertRowNames(new_table, ['a', None])
 
+    def test_distinct_preserves_first_seen_order(self):
+        rows = (
+            (3, 1, 'c'),
+            (1, 2, 'a'),
+            (2, 3, 'b'),
+            (1, 4, 'd'),
+            (3, 5, 'e'),
+            (2, 6, 'f')
+        )
+
+        table = Table(rows, self.column_names, self.column_types)
+
+        new_table = table.distinct('one')
+
+        self.assertRows(new_table, [
+            rows[0],
+            rows[1],
+            rows[2]
+        ])
+
+        new_table = table.distinct()
+
+        self.assertRows(new_table, list(rows))
+
+    def test_distinct_mixed_type_keys_with_nulls(self):
+        rows = (
+            (1, 1, 'a'),
+            (None, 2, 'b'),
+            (True, 3, 'c'),
+            (None, 4, 'd'),
+            (1.0, 5, 'e'),
+            (2, 6, 'f')
+        )
+
+        table = Table(rows, self.column_names, self.column_types)
+
+        new_table = table.distinct('one')
+
+        # 1 == True == 1.0 and the two nulls are equivalent, so only the
+        # first occurrence of each equivalent key is retained.
+        self.assertRows(new_table, [
+            rows[0],
+            rows[1],
+            rows[5]
+        ])
+
+    def test_distinct_unhashable_key(self):
+        rows = (
+            (1, 2, 'a'),
+            (2, None, None),
+            (1, 1, 'c'),
+            (1, None, None)
+        )
+
+        table = Table(rows, self.column_names, self.column_types)
+
+        new_table = table.distinct(lambda row: [row['two'], row['three']])
+
+        self.assertRows(new_table, [
+            rows[0],
+            rows[1],
+            rows[2]
+        ])
+
     def test_chain_select_where(self):
         table = Table(self.rows, self.column_names, self.column_types)
 
